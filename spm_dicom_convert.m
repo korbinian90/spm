@@ -767,19 +767,50 @@ end
 % function fnames = ConvertSpectroscopy(Headers, RootDirectory, format, OutputDirectory, meta)
 %==========================================================================
 function fnames = ConvertSpectroscopy(Headers, RootDirectory, format, OutputDirectory, meta)
-fnames = cell(length(Headers),1);
-fname = getfilelocation(Headers{1}, RootDirectory,'S',format,OutputDirectory);
+fnames = {};
 
-% private field to use - depends on SIEMENS software version
-if isfield(Headers{1}, 'CSANonImageHeaderInfoVA')
-    privdat = Headers{1}.CSANonImageHeaderInfoVA;
-elseif isfield(Headers{1}, 'CSANonImageHeaderInfoVB')
-    privdat = Headers{1}.CSANonImageHeaderInfoVB;
-else
-    disp('Don''t know how to handle these spectroscopy data');
-    fname = '';
-    return;
+% One volume per series, or per file for single voxel and single slice data
+volume = cell(1,length(Headers));
+for i=1:length(Headers)
+    ns = GetNumaris4NumVal(GetSpectHeader(Headers{i}),'NumberOfFrames');
+    if CheckFields(Headers{i},'SeriesInstanceUID') && ~isempty(ns) && ns(1)>1
+        volume{i} = Headers{i}.SeriesInstanceUID;
+    else
+        volume{i} = Headers{i}.Filename;
+    end
 end
+[unused,unused,ind] = unique(volume);
+
+for i=1:max(ind)
+    VolumeHeaders = Headers(ind==i);
+    try
+        fnames{end+1,1} = WriteSpectroscopyVolume(VolumeHeaders, RootDirectory, format, OutputDirectory, meta);
+    catch err
+        warning('spm:dicom','Can not convert spectroscopy data "%s": %s', VolumeHeaders{1}.Filename, err.message);
+    end
+end
+
+
+%==========================================================================
+% function privdat = GetSpectHeader(Header)
+%==========================================================================
+function privdat = GetSpectHeader(Header)
+% private field to use - depends on SIEMENS software version
+if isfield(Header, 'CSANonImageHeaderInfoVA')
+    privdat = Header.CSANonImageHeaderInfoVA;
+elseif isfield(Header, 'CSANonImageHeaderInfoVB')
+    privdat = Header.CSANonImageHeaderInfoVB;
+else
+    privdat = [];
+end
+
+
+%==========================================================================
+% function fname = WriteSpectroscopyVolume(Headers, RootDirectory, format, OutputDirectory, meta)
+%==========================================================================
+function fname = WriteSpectroscopyVolume(Headers, RootDirectory, format, OutputDirectory, meta)
+fname = getfilelocation(Headers{1}, RootDirectory,'S',format,OutputDirectory);
+privdat = GetSpectHeader(Headers{1});
 
 % Image dimensions
 %--------------------------------------------------------------------------
@@ -794,9 +825,7 @@ ac = ReadAscconv(Headers{1});
 try
     ntp = ac.sSpecPara.lVectorSize;
 catch
-    disp('Don''t know how to handle these spectroscopy data');
-    fname = '';
-    return;
+    error('spm:dicom','Don''t know how to handle these spectroscopy data');
 end
 dim    = [nc nr ns ntp 2];
 dt     = spm_type('float32'); % Fixed datatype
