@@ -965,7 +965,7 @@ for i=1:length(Headers)
 
     elseif ~CheckFields(Headers{i},'StartOfPixelData','SamplesPerPixel',...
             'Rows','Columns','BitsAllocated','BitsStored','HighBit','PixelRepresentation')
-        if ~strcmp(Headers{1, 1}.PrivateCreatorCode,'SIEMENS CSA NON-IMAGE ') % suppressing this for 3D MRSI
+        if isempty(SelectSpectroscopyImages(Headers(i))) % suppressing this for spectroscopy
             fprintf('Cant find "Image Pixel" information for "%s".\n',Headers{i}.Filename);
         end
         guff = [guff(:)',Headers(i)];
