@@ -809,6 +809,14 @@ end
 % function fname = WriteSpectroscopyVolume(Headers, RootDirectory, format, OutputDirectory, meta)
 %==========================================================================
 function fname = WriteSpectroscopyVolume(Headers, RootDirectory, format, OutputDirectory, meta)
+% InstanceNumber represents in 3D MRSI slice number,
+% but depending on sequence version it starts with 0 or 1:
+[num,ind] = sort(cellfun(@(x) x.InstanceNumber, Headers));
+if any(diff(num) ~= 1)
+    error('spm:dicom','Slices are missing or duplicated.');
+end
+Headers = Headers(ind);
+
 fname = getfilelocation(Headers{1}, RootDirectory,'S',format,OutputDirectory);
 privdat = GetSpectHeader(Headers{1});
 
@@ -966,16 +974,12 @@ if meta
     Nii = spm_dicom_metadata(Nii,Headers{1});
 end
 
-% InstanceNumber represents in 3D MRSI slice number, 
-% but depending on sequence version it starts with 0 or 1:
-ns_min = min(cellfun(@(x) x.InstanceNumber, Headers([1 ns]))); 
-
 for slice = 1:ns
     % Read data, swap dimensions
 
     data = permute(reshape(ReadSpectData(Headers{slice},nr, nc, ntp),[dim([5 4 1 2]) 1]), ...
         [3 4 5 2 1]);
-    Nii.dat(:,:,Headers{slice}.InstanceNumber+mod(1,ns_min),:,:) = data;
+    Nii.dat(:,:,slice,:,:) = data;
 end
 
 
