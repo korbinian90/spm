@@ -907,9 +907,10 @@ if det(orient)<0, orient(:,3) = -orient(:,3); end
 z = GetNumaris4NumVal(privdat,...
         'SliceThickness');
 
-if isempty(z)
-    z = GetNumaris4NumVal(privdat,...
+voi = GetNumaris4NumVal(privdat,...
     'VoiThickness');
+if isempty(z) || (nc*nr == 1 && ~isempty(voi))
+    z = voi;
 end
 
 if isempty(z)
