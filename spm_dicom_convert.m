@@ -827,6 +827,13 @@ try
 catch
     error('spm:dicom','Don''t know how to handle these spectroscopy data');
 end
+if nc*nr == 1, ns = 1; end
+if ~isequal(numel(Headers),ns)
+    error('spm:dicom','Found %d files for "%s" slices.', numel(Headers), num2str(ns));
+end
+if any(cellfun(@(x) x.SizeOfCSAData, Headers) ~= nr*nc*ntp*2*4)
+    error('spm:dicom','Data size mismatch.');
+end
 dim    = [nc nr ns ntp 2];
 dt     = spm_type('float32'); % Fixed datatype
 
@@ -1241,9 +1248,6 @@ img = reshape(img,[Header.Columns,Header.Rows,NFrames]);
 function img = ReadSpectData(Header,nr, nc, ntp)
 % Data is stored as complex float32 values, timepoint by timepoint, voxel
 % by voxel. Reshaping is done in ConvertSpectroscopy.
-if nr*nc*ntp*2*4 ~= Header.SizeOfCSAData
-    warning('spm:dicom', [Header.Filename,': Data size mismatch.']);
-end
 fp = fopen(Header.Filename,'r','ieee-le');
 fseek(fp,Header.StartOfCSAData,'bof');
 img = fread(fp,2*nr*nc*ntp,'float32');
